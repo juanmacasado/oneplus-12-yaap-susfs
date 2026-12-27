@@ -60,7 +60,7 @@ root or ban an account.
 ## Related projects
 
 - [OnePlus 12 YAAP FOD Color Fix](https://github.com/juanmacasado/OnePlus-12-YAAP-FOD-Color-Fix): keeps the display colors of the OnePlus 12 after a fingerprint unlock.
-- [YAAP Music Visualizer](https://github.com/juanmacasado/yaap-music-visualizer): album artwork and an audio visualizer on the lock screen of YAAP on the OnePlus 12.
+- [OnePlus 12 YAAP Music Visualizer](https://github.com/juanmacasado/OnePlus-12-YAAP-Music-Visualizer): album artwork and an audio visualizer on the lock screen of YAAP on the OnePlus 12.
 
 ## Credits
 
