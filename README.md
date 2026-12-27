@@ -1,10 +1,14 @@
 # YAAP OP12 SUSFS
 
+[![CI](https://github.com/juanmacasado/YAAP-OP12-SUSFS/actions/workflows/ci.yml/badge.svg)](https://github.com/juanmacasado/YAAP-OP12-SUSFS/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/juanmacasado/YAAP-OP12-SUSFS)](https://github.com/juanmacasado/YAAP-OP12-SUSFS/releases/latest)
+[![License: GPL-3.0-or-later and GPL-2.0-only](https://img.shields.io/badge/license-GPL--3.0--or--later%20%2B%20GPL--2.0--only-blue.svg)](#license)
+
 KernelSU Next module that keeps apps from seeing root mounts: patched APKs mounted by
 Morphe or ReVanced modules, module overlays and anything else that comes from
 `/data/adb`. It is made to keep working after a system update.
 
-**Only for the OnePlus 12 (`waffle`) running [YAAP](https://github.com/yaap).** It does
+**Only for the OnePlus 12 (`waffle`) with [YAAP](https://github.com/yaap).** It does
 not install on anything else: the kernel modules here fit YAAP's kernels and no others.
 
 ## How it hides
@@ -53,8 +57,21 @@ root or ban an account.
 
 [How it works](docs/how-it-works.md) covers the details and how to build it.
 
+## Related projects
+
+- [OnePlus 12 YAAP FOD Color Fix](https://github.com/juanmacasado/OnePlus-12-YAAP-FOD-Color-Fix): keeps the display colors of the OnePlus 12 after a fingerprint unlock.
+- [YAAP Music Visualizer](https://github.com/juanmacasado/yaap-music-visualizer): album artwork and an audio visualizer on the lock screen of YAAP on the OnePlus 12.
+
+## Credits
+
+- [simonpunk](https://gitlab.com/simonpunk/susfs4ksu): SUSFS.
+- [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next): the kernel module version of SUSFS that this project trims and builds.
+- [YAAP](https://github.com/yaap): the ROM and its kernel source.
+
+This is an independent project, not affiliated with or endorsed by any of them, or by OnePlus.
+
 ## License
 
-GPL-3.0-or-later, except `kernel/trim.py` and the kernel modules, which derive from
+Copyright (C) 2026 juanmacasado. Licensed under the [GNU General Public License v3.0 or later](LICENSE), except `kernel/trim.py` and the kernel modules, which derive from
 [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next)'s `kernel/susfs` and are
-GPL-2.0-only. SUSFS is by [simonpunk](https://gitlab.com/simonpunk/susfs4ksu).
+[GPL-2.0-only](LICENSES/GPL-2.0-only.txt).
