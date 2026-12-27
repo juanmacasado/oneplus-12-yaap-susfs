@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- The project is now called OnePlus 12 YAAP SUSFS, before YAAP OP12 SUSFS. Installed
+  modules keep updating: the module id is the same and the old addresses still work.
+
 ## [v0.3.3] - 2026-12-24
 
 - Fixed: v0.3.0 to v0.3.2 turned on KernelSU's own unmounting at every boot, against the

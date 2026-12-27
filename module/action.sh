@@ -5,7 +5,7 @@ MODDIR=${MODDIR:-${0%/*}}
 . "$MODDIR/lib.sh"
 mkdir -p "$STATE/kernels"
 krel=$(uname -r)
-echo "YAAP OP12 SUSFS - $krel"
+echo "OnePlus 12 YAAP SUSFS - $krel"
 echo
 if file_for "$krel" > /dev/null; then
   if blocked "$krel"; then
