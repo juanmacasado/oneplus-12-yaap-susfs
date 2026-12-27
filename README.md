@@ -1,7 +1,7 @@
 # OnePlus 12 YAAP SUSFS
 
-[![CI](https://github.com/juanmacasado/OnePlus-12-YAAP-SUSFS/actions/workflows/ci.yml/badge.svg)](https://github.com/juanmacasado/OnePlus-12-YAAP-SUSFS/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/juanmacasado/OnePlus-12-YAAP-SUSFS)](https://github.com/juanmacasado/OnePlus-12-YAAP-SUSFS/releases/latest)
+[![CI](https://github.com/juanmacasado/oneplus-12-yaap-susfs/actions/workflows/ci.yml/badge.svg)](https://github.com/juanmacasado/oneplus-12-yaap-susfs/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/juanmacasado/oneplus-12-yaap-susfs)](https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/latest)
 [![License: GPL-3.0-or-later and GPL-2.0-only](https://img.shields.io/badge/license-GPL--3.0--or--later%20%2B%20GPL--2.0--only-blue.svg)](#license)
 
 KernelSU Next module that keeps apps from seeing root mounts: patched APKs mounted by
@@ -17,7 +17,7 @@ not install on anything else: the kernel modules here fit YAAP's kernels and no 
 can read (`/proc/self/mountinfo`, `mounts` and `mountstats`). YAAP's kernel does not have
 SUSFS, and the one KernelSU Next brings does not load on it, so this repository builds it
 as a kernel module for each YAAP kernel. The phone downloads the file it needs from the
-[`kernels`](https://github.com/juanmacasado/OnePlus-12-YAAP-SUSFS/releases/tag/kernels) release.
+[`kernels`](https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/tag/kernels) release.
 
 The mounts stay in place and only disappear from those lists, so apps that need them keep
 working. KernelSU's own "Umount modules" settings are left as they are.
@@ -59,8 +59,8 @@ root or ban an account.
 
 ## Related projects
 
-- [OnePlus 12 YAAP FOD Color Fix](https://github.com/juanmacasado/OnePlus-12-YAAP-FOD-Color-Fix): keeps the display colors of the OnePlus 12 after a fingerprint unlock.
-- [OnePlus 12 YAAP Music Visualizer](https://github.com/juanmacasado/OnePlus-12-YAAP-Music-Visualizer): album artwork and an audio visualizer on the lock screen of YAAP on the OnePlus 12.
+- [OnePlus 12 YAAP FOD Color Fix](https://github.com/juanmacasado/oneplus-12-yaap-fod-color-fix): keeps the display colors of the OnePlus 12 after a fingerprint unlock.
+- [OnePlus 12 YAAP Music Visualizer](https://github.com/juanmacasado/oneplus-12-yaap-music-visualizer): album artwork and an audio visualizer on the lock screen of YAAP on the OnePlus 12.
 
 ## Credits
 
