@@ -45,6 +45,12 @@ would accept one built for something else. These checks replace it:
 The first build was also compared with the phone's own type information
 (`/sys/kernel/btf/vmlinux`): 348 structures, all identical.
 
+YAAP's build of 2026-12-29 has a kernel (`9931f365`) from a commit that is not public. Its
+module is built from the closest public commit, `1b9cccc6`, and carries the shipped release.
+It was compared with the kernel inside that build: same `module_layout` CRC, 348 identical
+structures and all imported and hooked functions present. `kernel/waffle.shipped` lists
+these cases.
+
 Published files are never replaced. When the module itself changes, `REVISION` goes up in
 `kernel/waffle.conf` and `module/lib.sh`, and every kernel gets a new file.
 

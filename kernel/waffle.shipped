@@ -1,0 +1,5 @@
+# Kernels that YAAP shipped from a commit it never pushed, one per line:
+#   HASH IN THE ROM   CLOSEST PUBLIC COMMIT
+# Add one only after comparing the module with the ROM's own kernel: same
+# module_layout CRC, same structures (BTF) and every imported function present.
+9931f365 1b9cccc6

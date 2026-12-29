@@ -1,13 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build the SUSFS module for one exact kernel commit.
-#   kernel/build.sh TARGET COMMIT     e.g. kernel/build.sh waffle 347fe1bc
+#   kernel/build.sh TARGET COMMIT [SHIPPED]     e.g. kernel/build.sh waffle 347fe1bc
+# SHIPPED: the hash in the ROM's kernel release, when the ROM was built from a commit
+# that was never pushed and COMMIT is the closest public one.
 # Result: dist/kernels/TARGET-HASH-rREVISION.ko and its .sha256
 # Needs git, gh, make, clang/lld (LLVM=1, or LLVM=-22 for clang-22), bc, bison,
 # flex, python3, pahole and the libelf and openssl headers.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-TARGET=$1 COMMIT=$2
+TARGET=$1 COMMIT=$2 SHIPPED=${3:-}
 # shellcheck source=kernel/waffle.conf
 . "$HERE/$TARGET.conf"
 KSUN_REPO=https://github.com/KernelSU-Next/KernelSU-Next
@@ -54,7 +56,8 @@ run() { # run NAME ARGS: quiet unless it fails
 run config $DEFCONFIGS
 run prepare modules_prepare
 KREL=$(cat "$OUT/include/config/kernel.release")
-case $KREL in *-@"$(echo "$SHA" | cut -c1-8)") ;; *) echo "unexpected kernel release: $KREL"; exit 1 ;; esac
+HASH=$(echo "$SHA" | cut -c1-8)
+case $KREL in *-@"$HASH") ;; *) echo "unexpected kernel release: $KREL"; exit 1 ;; esac
 
 # The kernel refuses a module whose module_layout CRC differs from its own. The
 # CRC covers struct module and everything it reaches, so computing it here from
@@ -64,12 +67,19 @@ CRC=$(sed -n 's/^#SYMVER module_layout //p' "$OUT/kernel/module/.version.o.cmd")
 [ -n "$CRC" ] || { echo "no module_layout CRC"; exit 1; }
 printf '%s\tmodule_layout\tvmlinux\tEXPORT_SYMBOL\t\n' "$CRC" > "$OUT/Module.symvers"
 
+# Last, because every other target writes the release again.
+if [ -n "$SHIPPED" ]; then
+  KREL=${KREL%"$HASH"}$SHIPPED HASH=$SHIPPED
+  echo "$KREL" > "$OUT/include/config/kernel.release"
+  echo "#define UTS_RELEASE \"$KREL\"" > "$OUT/include/generated/utsrelease.h"
+fi
+
 cp -r "$WORK/ksunext/kernel/susfs" "$SRC"
 python3 -I "$HERE/trim.py" "$SRC"
 run module M="$SRC" KBUILD_MODPOST_WARN=1 modules
 
 case $LLVM in -*) sfx=$LLVM ;; *) sfx= ;; esac
-KO=$DIST/$TARGET-$(echo "$SHA" | cut -c1-8)-r$REVISION.ko
+KO=$DIST/$TARGET-$HASH-r$REVISION.ko
 "llvm-strip$sfx" -d -o "$KO" "$SRC/susfs_guard_lkm.ko"
 grep -aq "vermagic=$KREL " "$KO"
 (cd "$DIST" && sha256sum "$(basename "$KO")" > "$(basename "$KO").sha256")

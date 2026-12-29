@@ -32,7 +32,9 @@ Root still sees everything, and patched apps stay patched.
 ## System updates
 
 A kernel module only fits the exact kernel it was built for. A workflow checks YAAP's
-kernel every six hours and publishes a module for each new one.
+kernel every six hours and publishes a module for each new one. If a build ships a kernel
+that YAAP has not pushed, as on 2026-12-29, its module is added by hand after checking it
+against that build.
 
 1. Install the update and patch KernelSU Next into the other slot as usual, for instance
    with [KSUPatcher](https://github.com/RealJohnGalt/ksupatcher).
