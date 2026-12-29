@@ -12,8 +12,10 @@ URL=${URL:-https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/downlo
 SETTLE=${SETTLE:-60}
 REVISION=2 # of the kernel modules; must match kernel/waffle.conf
 # shellcheck disable=SC2034  # used by action.sh
-ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera '
-PREFIXES=/data/adb/,KSU,opcamera
+ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera | - overlay '
+# Matched against the start of a mount's source. YAAP itself uses no overlay mounts, and
+# modules do not always name theirs: Hybrid Mount leaves some as plain "overlay".
+PREFIXES=/data/adb/,KSU,opcamera,overlay
 
 log() {
   echo "$(date '+%F %T') $*" >> "$STATE/log"

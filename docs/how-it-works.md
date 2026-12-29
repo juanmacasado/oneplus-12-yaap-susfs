@@ -17,6 +17,9 @@ Google's stock configuration there.
 - Mounts are recognised by their root folder. For a file bind-mounted from
   `/data/adb`, upstream looks at the source device, which is all of `/data`; adding its
   target as a prefix would then have hidden `/data` itself.
+- Other mounts are recognised by their source: `/data/adb/…`, `KSU`, `opcamera` or `overlay`.
+  The last one takes every overlay whose source has no name of its own. YAAP mounts none
+  itself (checked on the build of 2026-12-29).
 - The tables hold more than 8 mounts per scan and 32 in total.
 - The feature list, which KernelSU Next reads to show SUSFS on its home screen, has only
   what is left.

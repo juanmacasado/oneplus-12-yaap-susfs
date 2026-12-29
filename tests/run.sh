@@ -68,6 +68,10 @@ reset; check "load without file" 1 "$(rc load $A)"; check "ksud not called" "" "
 publish $A; publish $B; fetch $A; fetch $B
 check "load for a kernel that is not running" 1 "$(rc load $B)"; check "still not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
 check "load" 0 "$(rc load $A)"; check "one insmod" 1 "$(grep -c insmod "$T/ksud.log")"
+check "all mount names" 1 "$(grep -c "hide_mounts=/data/adb/,KSU,opcamera,overlay" "$T/ksud.log")"
+seen() { echo "$1" | grep -cE "$ROOT_MOUNT"; }
+check "unnamed overlay counts" 1 "$(seen "263 41 0:58 / /system/lib rw shared:52 - overlay overlay ro,lowerdir=/mnt/x/m/system/lib")"
+check "ROM mount does not" 0 "$(seen "41 1 253:5 / / ro,relatime shared:1 - erofs /dev/block/dm-5 ro")"
 check "already loaded" 0 "$(rc load $A)"; check "no second insmod" 1 "$(grep -c insmod "$T/ksud.log")"
 rmdir "$SYSMOD"; check "after one crash" 0 "$(rc load $A)"
 rmdir "$SYSMOD"; check "after two crashes" 3 "$(rc load $A)"; check "blocked: no insmod" 2 "$(grep -c insmod "$T/ksud.log")"

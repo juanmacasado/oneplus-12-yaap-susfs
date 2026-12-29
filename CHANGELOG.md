@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [v0.3.4] - 2026-12-29
+
+- Fixed: overlay mounts whose source is plain `overlay` stayed visible to apps. Hybrid Mount
+  6.3.0 names most of its mounts `KSU` but left four of JamesDSP's that way. Action did not
+  count them either, so it could report that nothing was visible.
 - The project is now called OnePlus 12 YAAP SUSFS, before YAAP OP12 SUSFS. Installed
   modules keep updating: the module id is the same and the old addresses still work.
 
