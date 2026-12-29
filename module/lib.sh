@@ -53,11 +53,18 @@ fetch() { # fetch RELEASE: 0 ready, 2 not published yet, 1 any other failure
   [ "$code" = 000 ] || log "download of $name failed (HTTP $code) or it did not match" # 000: no network yet
   return 1
 }
+other_slot() { case $(getprop ro.boot.slot_suffix) in _a) echo _b ;; _b) echo _a ;; *) return 1 ;; esac; }
 next_release() { # release of the kernel in the other slot, while an OTA waits for the reboot
   [ -n "$(getprop ota.other.vbmeta_digest)" ] || return 1
-  case $(getprop ro.boot.slot_suffix) in _a) other=_b ;; _b) other=_a ;; *) return 1 ;; esac
+  other=$(other_slot) || return 1
   rel=$(dd if="$BLOCK/boot$other" bs=1048576 2> /dev/null | grep -aom1 'Linux version [^ ]*' | head -n 1)
   [ -n "$rel" ] && echo "${rel#Linux version }"
+}
+next_has_root() { # is KernelSU patched into the other slot? 0 yes, 1 no, 2 could not read it
+  img=$BLOCK/init_boot$(other_slot) || return 2
+  [ "$(dd if="$img" bs=8 count=1 2> /dev/null)" = 'ANDROID!' ] || return 2
+  # The ramdisk is compressed, but these names stay readable in it.
+  dd if="$img" bs=1048576 2> /dev/null | grep -aqE 'kernelsu\.ko|KernelSU'
 }
 # Two loads in a row that never reached the end mean the module takes this
 # kernel down: stop trying until the user taps Action or the kernel changes.

@@ -38,8 +38,9 @@ against that build.
 
 1. Install the update and patch KernelSU Next into the other slot as usual, for instance
    with [KSUPatcher](https://github.com/RealJohnGalt/ksupatcher).
-2. Optional: tap **Action** before the reboot. It reads which kernel the update brings
-   and downloads its module. The phone also does this by itself within ten minutes.
+2. Optional: tap **Action** before the reboot. It warns if KernelSU is missing from the
+   update, which would lose root, and downloads the module for its kernel. The phone also
+   does the download by itself within ten minutes.
 3. Reboot. If the module was not ready, it downloads once there is a network and loads
    without another reboot.
 

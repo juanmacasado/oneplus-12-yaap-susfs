@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [v0.3.5] - 2026-12-30
+
+- Action warns when an update is waiting for the reboot and KernelSU is not patched into it
+  yet, for instance because the patcher app failed. Rebooting then would lose root.
+
 ## [v0.3.4] - 2026-12-29
 
 - Fixed: overlay mounts whose source is plain `overlay` stayed visible to apps. Hybrid Mount

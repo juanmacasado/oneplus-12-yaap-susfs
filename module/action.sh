@@ -45,9 +45,15 @@ fi
 echo
 if next=$(next_release); then
   echo "An update is waiting for the reboot: $next"
+  next_has_root
+  case $? in
+    0) echo "  [OK]   KernelSU is patched into it" ;;
+    1) echo "  [!!]   DO NOT REBOOT YET: KernelSU is not in it and root would be lost. Patch it first" ;;
+    *) echo "  [??]   could not check whether KernelSU is patched into it" ;;
+  esac
   fetch "$next"
   case $? in
-    0) echo "  [OK]   its SUSFS module is ready. Patch KernelSU into the update and reboot" ;;
+    0) echo "  [OK]   its SUSFS module is ready" ;;
     2) echo "  [--]   its SUSFS module is not published yet: it will download after the reboot" ;;
     *) echo "  [--]   could not download its SUSFS module: it will be tried again" ;;
   esac

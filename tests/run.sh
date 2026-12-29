@@ -87,6 +87,10 @@ printf 'junk\0Linux version %s (build@host)\0Linux version %%s\0' "$B" > "$T/blo
 echo _b > "$T/prop.ro.boot.slot_suffix"
 check "no update waiting" 1 "$(rc next_release)"
 echo abc > "$T/prop.ota.other.vbmeta_digest"; check "kernel of the waiting update" "$B" "$(next_release)"
+check "root in the update: no image" 2 "$(rc next_has_root)"
+o=$(other_slot); printf 'ANDROID!\0stock' > "$BLOCK/init_boot$o"; check "update without KernelSU" 1 "$(rc next_has_root)"
+printf 'ANDROID!\0\1\2kernelsu.ko\3' > "$BLOCK/init_boot$o"; check "update with KernelSU" 0 "$(rc next_has_root)"
+printf 'garbage kernelsu.ko' > "$BLOCK/init_boot$o"; check "not a boot image" 2 "$(rc next_has_root)"
 
 # service.sh from start to end. The fake sleep moves the world on and stops the service.
 fake sleep << 'X'
