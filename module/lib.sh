@@ -9,22 +9,24 @@ BLOCK=${BLOCK:-/dev/block/by-name}
 MOUNTINFO=${MOUNTINFO:-/proc/1/mountinfo}
 SUSFSCTL=${SUSFSCTL:-$MODDIR/bin/susfsctl}
 URL=${URL:-https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/download/kernels}
+PROC=${PROC:-/proc}
 SETTLE=${SETTLE:-60}
 REVISION=2 # of the kernel modules; must match kernel/waffle.conf
-# shellcheck disable=SC2034  # used by action.sh
-ROOT_MOUNT='/adb/|/data/adb| KSU | opcamera | - overlay '
-# Matched against the start of a mount's source. YAAP itself uses no overlay mounts, and
-# modules do not always name theirs: Hybrid Mount leaves some as plain "overlay".
+# What SUSFS hides, by the start of a mount's source. YAAP itself uses no overlay mounts,
+# and modules do not always name theirs: Hybrid Mount leaves some as plain "overlay".
 PREFIXES=/data/adb/,KSU,opcamera,overlay
+# What Action looks for: the same, and on purpose more, or it would share the blind spots.
+ROOT_MOUNT="/adb/|/data/adb| - overlay | - [^ ]+ ($(echo "$PREFIXES" | tr , '|'))"
 
 log() {
   echo "$(date '+%F %T') $*" >> "$STATE/log"
   [ "$(wc -l < "$STATE/log")" -le 300 ] || { tail -n 200 "$STATE/log" > "$STATE/log.tmp" && mv "$STATE/log.tmp" "$STATE/log"; }
 }
 describe() { # shown in the root manager's list
-  sed "s|^description=.*|description=$1|" "$MODDIR/module.prop" > "$MODDIR/module.prop.tmp" &&
-    cat "$MODDIR/module.prop.tmp" > "$MODDIR/module.prop"
-  rm -f "$MODDIR/module.prop.tmp"
+  # Action and the service can get here at the same time: a file each, and one move.
+  prop=$MODDIR/module.prop.$$
+  sed "s|^description=.*|description=$1|" "$MODDIR/module.prop" > "$prop" && chmod 644 "$prop" &&
+    mv -f "$prop" "$MODDIR/module.prop" || rm -f "$prop"
 }
 
 # A kernel module only fits the kernel it was built for, and
@@ -67,9 +69,10 @@ next_has_root() { # is KernelSU patched into the other slot? 0 yes, 1 no, 2 coul
   dd if="$img" bs=1048576 2> /dev/null | grep -aqE 'kernelsu\.ko|KernelSU'
 }
 # Two loads in a row that never reached the end mean the module takes this
-# kernel down: stop trying until the user taps Action or the kernel changes.
-blocked() { [ "$(cat "$STATE/tries" 2> /dev/null)" = "$1 2" ]; }
-count_try() {
+# kernel down: stop trying until the user taps Action or there is another module, for a
+# new kernel or a corrected one for this. The count is by file name, which tells both.
+blocked() { ko=$(file_for "$1") && [ "$(cat "$STATE/tries" 2> /dev/null)" = "${ko##*/} 2" ]; }
+count_try() { # count_try FILE_NAME
   case $(cat "$STATE/tries" 2> /dev/null) in "$1 "*) n=2 ;; *) n=1 ;; esac
   echo "$1 $n" > "$STATE/tries"
   sync
@@ -78,16 +81,39 @@ load() { # load RELEASE
   [ -d "$SYSMOD" ] && return 0
   ko=$(file_for "$1") && [ -f "$ko" ] && [ "$1" = "$(uname -r)" ] && fits "$ko" "$1" || return 1
   blocked "$1" && return 3
-  count_try "$1"
+  count_try "${ko##*/}"
   if ksud insmod "$ko" "hide_mounts=$PREFIXES" > /dev/null 2>&1 && [ -d "$SYSMOD" ]; then
     log "loaded ${ko##*/}"
+    # Still alive a minute later: it was not a crash, whatever else goes wrong.
+    (sleep "$SETTLE" && rm -f "$STATE/tries") > /dev/null 2>&1 &
     return 0
   fi
+  [ -d "$SYSMOD" ] && return 0 # Action and the service at the same time: the other one did it
   rm -f "$STATE/tries" # refused, which is harmless: it did not crash
   log "the kernel refused ${ko##*/}"
   return 1
 }
 hide() { "$SUSFSCTL" hide 1; }
+# What a process without root reads from /proc/self/mountinfo, here or inside an app.
+seen_here() { runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null; }
+seen_in() { nsenter -t "$1" -m -- runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null; }
+app_pids() { # every app has a user ID from 10000 on
+  for d in "$PROC"/[0-9]*; do
+    while read -r k uid _; do
+      [ "$k" != Uid: ] || { [ "$uid" -lt 10000 ] || echo "${d##*/}"; break; }
+    done 2> /dev/null < "$d/status"
+  done
+}
+check_apps() { # sets apps (looked at) and leaks (names of those that can read a root mount)
+  apps=0 leaks=
+  for pid in $(app_pids); do
+    list=$(seen_in "$pid")
+    [ -n "$list" ] || continue # it closed meanwhile
+    apps=$((apps + 1))
+    echo "$list" | grep -qE "$ROOT_MOUNT" || continue
+    leaks="$leaks $(tr '\0' '\n' 2> /dev/null < "$PROC/$pid/cmdline" | head -n 1)"
+  done
+}
 prune() { # keep only this revision's modules for the running and the waiting kernel
   for f in "$STATE"/kernels/*.ko; do
     [ -f "$f" ] || continue

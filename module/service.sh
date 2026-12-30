@@ -21,11 +21,9 @@ if ! file_for "$krel" > /dev/null; then
   exit 0
 fi
 
-active=0 again=0 good= # again: the tick for the next try; good: the one that proves the module
+active=0 again=0 refused= # again: the tick for the next try; refused: why it does not hide
 later() { again=$((tick + 6)); [ $again -ge $((FAST + 6)) ] || again=$((FAST + 6)); } # in about an hour
 while :; do
-  # Still alive a minute after the load: it was not a crash.
-  if [ -n "$good" ] && [ $tick -ge "$good" ]; then rm -f "$STATE/tries"; good=; fi
   if [ $active = 0 ] && [ $tick -ge $again ]; then
     fetch "$krel"
     case $? in
@@ -33,11 +31,16 @@ while :; do
         load "$krel"
         case $? in
           0)
-            if hide; then
+            hide
+            code=$?
+            if [ $code = 0 ]; then
               active=1
               log "hidden by the module for $krel"
               describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
-              good=$((tick + 4))
+            elif [ "$refused" != $code ]; then # it is tried again at every turn: say it once
+              refused=$code
+              log "the module is loaded, but it did not hide the mounts (code $code)"
+              describe "⚠️ Not hidden: the SUSFS module is loaded, but it did not hide the mounts. Tap Action for details"
             fi ;;
           3) later; describe "⛔ SUSFS off: the phone went down twice after loading it. Tap Action to try again" ;;
           *) later; describe "⚠️ Not hidden: the kernel refused the SUSFS module. Tap Action for details" ;;

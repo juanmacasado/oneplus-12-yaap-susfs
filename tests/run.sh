@@ -6,9 +6,9 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/bin" "$T/web" "$T/block" "$T/state/kernels" "$T/mod"
-export STATE="$T/state" SYSMOD="$T/sysmod" BLOCK="$T/block" MOUNTINFO="$T/mountinfo" SUSFSCTL="$T/bin/susfsctl" MODDIR="$T/mod" URL=http://x T
-SH=$(command -v sh)
+mkdir -p "$T/bin" "$T/web" "$T/block" "$T/state/kernels" "$T/mod" "$T/proc"
+export STATE="$T/state" SYSMOD="$T/sysmod" BLOCK="$T/block" MOUNTINFO="$T/mountinfo" SUSFSCTL="$T/bin/susfsctl" MODDIR="$T/mod" URL=http://x SETTLE=61 PROC="$T/proc" T
+SH=$(command -v sh) SLEEP=$(command -v sleep)
 fake() { { echo "#!$SH"; cat; } > "$T/bin/$1"; chmod 755 "$T/bin/$1"; }
 fake getprop << 'X'
 cat "$T/prop.$1" 2> /dev/null
@@ -20,6 +20,16 @@ fake susfsctl << 'X'
 exit "$(cat "$T/susfs_rc")"
 X
 fake sync < /dev/null
+fake sleep << 'X'
+[ ! -f "$T/crash" ] # the minute after a load: with this file the phone does not live to see it end
+X
+# What a process without root reads: "self" for the shell, the PID inside an app.
+fake runcon << 'X'
+cat "$T/seen.${NS:-self}"
+X
+fake nsenter << 'X'
+NS=$2; export NS; shift 4; exec "$@"
+X
 fake ksud << 'X'
 echo "$*" >> "$T/ksud.log"
 case $1 in insmod) [ -f "$T/refuse" ] && exit 1; mkdir "$SYSMOD" ;; esac
@@ -38,12 +48,15 @@ check() { # check NAME EXPECTED ACTUAL
   [ "$2" = "$3" ] || { fails=$((fails + 1)); echo "FAIL $1: expected '$2', got '$3'"; }
 }
 rc() { "$@" > /dev/null 2>&1; echo $?; }
+settled() { # the timer of a load runs in the background: wait for it
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -f "$STATE/tries" ] || { echo yes; return; }; "$SLEEP" 0.1; done; echo no
+}
 publish() { # publish RELEASE
   n=waffle-${1##*-@}-r2.ko
   printf 'ELF\0vermagic=%s SMP preempt\0' "$1" > "$T/web/$n"
   (cd "$T/web" && sha256sum "$n" > "$n.sha256")
 }
-reset() { rm -rf "$STATE" "$SYSMOD" "$T"/web/* "$T/ksud.log" "$T/refuse" "$T/offline"; mkdir -p "$STATE/kernels"; }
+reset() { rm -rf "$STATE" "$SYSMOD" "$T"/web/* "$T/ksud.log" "$T/refuse" "$T/offline" "$T/crash"; mkdir -p "$STATE/kernels"; }
 A=6.1.192-@347fe1bc B=6.1.195-@1b9cccc6
 echo "$A" > "$T/krel"; echo 0 > "$T/susfs_rc"
 
@@ -65,7 +78,7 @@ reset; publish $B; mv "$T/web/waffle-1b9cccc6-r2.ko" "$T/web/waffle-347fe1bc-r2.
 (cd "$T/web" && sha256sum waffle-347fe1bc-r2.ko > waffle-347fe1bc-r2.ko.sha256); check "module of another kernel" 1 "$(rc fetch $A)"
 
 reset; check "load without file" 1 "$(rc load $A)"; check "ksud not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
-publish $A; publish $B; fetch $A; fetch $B
+publish $A; publish $B; fetch $A; fetch $B; touch "$T/crash"
 check "load for a kernel that is not running" 1 "$(rc load $B)"; check "still not called" "" "$(cat "$T/ksud.log" 2> /dev/null)"
 check "load" 0 "$(rc load $A)"; check "one insmod" 1 "$(grep -c insmod "$T/ksud.log")"
 check "all mount names" 1 "$(grep -c "hide_mounts=/data/adb/,KSU,opcamera,overlay" "$T/ksud.log")"
@@ -77,6 +90,11 @@ rmdir "$SYSMOD"; check "after one crash" 0 "$(rc load $A)"
 rmdir "$SYSMOD"; check "after two crashes" 3 "$(rc load $A)"; check "blocked: no insmod" 2 "$(grep -c insmod "$T/ksud.log")"
 echo "$B" > "$T/krel"; check "a new kernel is not blocked" 0 "$(rc load $B)"; echo "$A" > "$T/krel"
 rmdir "$SYSMOD"; rm "$STATE/tries"; touch "$T/refuse"
+# A corrected module for the same kernel starts from zero.
+rm -f "$T/refuse"; load $A; rmdir "$SYSMOD"; load $A; rmdir "$SYSMOD"; check "blocked again" 3 "$(rc load $A)"
+r=$REVISION; REVISION=9; cp "$STATE/kernels/waffle-347fe1bc-r$r.ko" "$(file_for $A)"; check "a new revision is not blocked" 0 "$(rc load $A)"
+rm "$(file_for $A)"; REVISION=$r; rmdir "$SYSMOD"; rm -f "$STATE/tries"
+rm "$T/crash"; check "loads" 0 "$(rc load $A)"; check "a minute without a crash clears the count" yes "$(settled)"; rmdir "$SYSMOD"; touch "$T/crash" "$T/refuse"
 check "refused by the kernel" 1 "$(rc load $A)"; check "a refusal is not a crash" 1 "$(rc blocked $A)"
 
 prune $B; check "prune keeps both" 2 "$(find "$STATE/kernels" -name '*.ko' | wc -l | tr -d ' ')"
@@ -94,18 +112,31 @@ printf 'garbage kernelsu.ko' > "$BLOCK/init_boot$o"; check "not a boot image" 2 
 
 # service.sh from start to end. The fake sleep moves the world on and stops the service.
 fake sleep << 'X'
+[ "$1" != "$SETTLE" ] || { [ ! -f "$T/crash" ]; exit; }
 echo "$1" >> "$T/sleeps"
 n=$(wc -l < "$T/sleeps")
-[ "$n" -ne 2 ] || rm -f "$T/offline"
+[ "$n" -ne "$(cat "$T/online_at" 2> /dev/null || echo 2)" ] || rm -f "$T/offline"
 [ "$n" -lt "$(cat "$T/stop")" ] || kill "$PPID"
 X
 service() { rm -f "$T/sleeps"; echo "$1" > "$T/stop"; cp "$ROOT/module/lib.sh" "$ROOT/module/service.sh" "$ROOT/module/module.prop" "$T/mod/"; "$SH" "$T/mod/service.sh" 2> /dev/null; }
 fake susfsctl << 'X'
 [ -d "$SYSMOD" ] || exit 2
+exit "$(cat "$T/susfs_rc")"
 X
 echo 1 > "$T/prop.sys.boot_completed"; rm -f "$T/prop.ota.other.vbmeta_digest"
-reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 5
-check "service: a crash in the first minute would count" "$A 1" "$(cat "$STATE/tries")"
+reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/crash"; service 5
+check "service: a crash in the first minute would count" "waffle-347fe1bc-r2.ko 1" "$(cat "$STATE/tries")"
+# Loaded but not hiding is a failure of its own, not a crash.
+reset; publish $A; echo 3 > "$T/susfs_rc"
+for _ in 1 2 3; do service 6; settled > "$T/settled"; rm -rf "$SYSMOD"; done
+check "service: hiding refused, never a crash" yes "$(cat "$T/settled")"
+check "service: hiding refused, says so" 1 "$(grep -c 'loaded, but' "$T/mod/module.prop")"
+check "service: hiding refused, logged once per boot" 3 "$(grep -c 'code 3' "$STATE/log")"
+check "service: hiding refused, still loads" 3 "$(grep -c insmod "$T/ksud.log")"
+echo 0 > "$T/susfs_rc"
+# The network arrives when the long waits have started.
+reset; publish $A; touch "$T/offline"; echo 22 > "$T/online_at"; service 24; rm "$T/online_at"
+check "service: a late load" 1 "$(grep -c insmod "$T/ksud.log")"; check "service: is proven in a minute too" yes "$(settled)"
 reset; publish $A; service 4
 check "service: KernelSU's settings are left alone" "" "$(grep -E "^(feature|kernel)" "$T/ksud.log")"
 reset; chmod -R a+rwX "$STATE"; publish $A; touch "$T/offline"; service 8
@@ -120,7 +151,55 @@ echo 6.1.192-custom > "$T/krel"; reset; service 3
 check "service: not a YAAP kernel" 1 "$(grep -c 'not a YAAP kernel' "$T/mod/module.prop")"
 echo "$A" > "$T/krel"
 
+# action.sh, with an update waiting and two apps. Real lines from the phone, shortened.
+ROM='41 1 253:5 / / ro,relatime shared:1 - erofs /dev/block/dm-5 ro'
+JDSP='263 41 0:58 / /system/lib rw,relatime shared:52 - overlay overlay ro,lowerdir=/mnt/xM0/Sh9/ainur_jamesdsp/system/lib:/system/lib'
+BIND='301 41 253:55 /adb/modules/x/base.apk /data/app/x/base.apk rw,relatime - f2fs /dev/block/dm-55 rw'
+KSU='302 57 0:42 / /odm/etc rw,relatime shared:48 - overlay KSU ro,lowerdir=/mnt/xM0/m/odm/etc'
+CAM='303 52 0:82 / /system_ext/lib64 rw,relatime - overlay opcamera ro,lowerdir=/data/adb/modules/c/lib64'
+app() { mkdir -p "$PROC/$1"; printf 'Name:\tx\nUid:\t%s\t%s\n' "$2" "$2" > "$PROC/$1/status"; printf '%s\0--arg\0' "$3" > "$PROC/$1/cmdline"; echo "$ROM" > "$T/seen.$1"; }
+action() { cp "$ROOT/module/lib.sh" "$ROOT/module/action.sh" "$ROOT/module/module.prop" "$T/mod/"; "$SH" "$T/mod/action.sh" 2> /dev/null > "$T/out"; }
+says() { grep -cF -- "$1" "$T/out"; }
+reset; publish $A; printf '%s\n' "$ROM" "$JDSP" "$BIND" "$KSU" "$CAM" > "$MOUNTINFO"; echo "$ROM" > "$T/seen.self"
+app 1 0 init; app 200 10101 com.a; app 300 10202 com.b
+action; check "action: active" 1 "$(says '[OK]   SUSFS module for this kernel is active')"
+check "action: counts every kind of root mount" 1 "$(says '0 of 4 root mounts visible')"
+check "action: looks inside the apps, not at root processes" 1 "$(says 'none of the 2 running app processes')"
+check "action: no update" 1 "$(says 'No system update waiting')"
+echo "$JDSP" >> "$T/seen.300"; echo "$KSU" >> "$T/seen.self"; action
+check "action: names the app that can see one" 1 "$(says '[--]   root mounts visible inside: com.b')"
+check "action: the shell can see one" 1 "$(says '[--]   without root: 1 root mounts visible')"
+rm "$T"/seen.*; action; check "action: does not take silence for a yes" 2 "$(says '[??]')"
+echo 3 > "$T/susfs_rc"; action; check "action: loaded but not hiding" 1 "$(says 'loaded, but it did not hide the mounts (code 3)')"; echo 0 > "$T/susfs_rc"
+rmdir "$SYSMOD"; touch "$T/refuse"; action; check "action: refused" 1 "$(says 'the kernel refused')"; rm "$T/refuse"
+echo "waffle-347fe1bc-r2.ko 2" > "$STATE/tries"; action; check "action: tries again after two crashes" 1 "$(says 'trying once more')"
+echo abc > "$T/prop.ota.other.vbmeta_digest"; printf 'ANDROID!\0stock' > "$BLOCK/init_boot_a"; action
+check "action: update without KernelSU" 1 "$(says 'DO NOT REBOOT YET')"; check "action: its module is missing" 1 "$(says 'not published yet: it will')"
+rm "$T/prop.ota.other.vbmeta_digest"
+
+if [ -f "$ROOT/kernel/pending.sh" ]; then # not on the phone
+  fake gh << 'X'
+printf '%s\n' aaaaaaa1 aaaaaaa2 aaaaaaa3
+X
+  r=$REVISION; all=$(for h in aaaaaaa1 aaaaaaa2 aaaaaaa3 $(sed -n 's/^\([0-9a-f]\{8\}\) .*/\1/p' "$ROOT/kernel/waffle.shipped"); do echo "waffle-$h-r$r.ko"; done)
+  check "pending: nothing" "[]" "$(HAVE=$all sh "$ROOT/kernel/pending.sh" waffle)"
+  check "pending: one" '["aaaaaaa2"]' "$(HAVE=$(echo "$all" | grep -v aaaaaaa2) sh "$ROOT/kernel/pending.sh" waffle)"
+  check "pending: an older revision does not count" '["aaaaaaa1"]' "$(HAVE=$(echo "$all" | sed "s/aaaaaaa1-r$r/aaaaaaa1/") sh "$ROOT/kernel/pending.sh" waffle)"
+  check "pending: a kernel that was not pushed" '["1b9cccc6 9931f365"]' "$(HAVE=$(echo "$all" | grep -v 9931f365) sh "$ROOT/kernel/pending.sh" waffle)"
+
+  # update.json is changed after the release, so it can be one version behind, never ahead.
+  prop() { sed -n "s/^$1=//p" "$ROOT/module/module.prop"; }
+  json() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$ROOT/update.json" "$1"; }
+  v=$(prop version) c=$(prop versionCode) jv=$(json version) jc=$(json versionCode)
+  code() { echo "$1" | sed 's/^v//' | awk -F. '{ print $1 * 100 + $2 * 10 + $3 }'; }
+  check "changelog has this version" 1 "$(grep -c "^## \[$v\] - 20" "$ROOT/CHANGELOG.md")"
+  check "version and code match" "$c" "$(code "$v")"; check "update.json: version and code match" "$jc" "$(code "$jv")"
+  check "update.json: not ahead" yes "$([ "$jc" -le "$c" ] && echo yes)"
+  check "update.json: the link is of its version" "https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/download/$jv/OnePlus-12-YAAP-SUSFS-$jv.zip" "$(json zipUrl)"
+fi
+
 printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
+check "no temporary files left" "" "$(ls "$MODDIR" | grep "prop\.")"
 check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"
 
 echo "$((count - fails))/$count passed"

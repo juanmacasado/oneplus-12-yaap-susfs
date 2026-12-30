@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [v0.3.6] - 2026-12-30
+
+- Fixed: when SUSFS loaded later than five minutes after the boot, it took 40 minutes
+  instead of one to count as good. Two normal reboots in that time turned it off.
+- Fixed: when the module loaded but did not hide the mounts, nothing said so and it counted
+  as a crash. It now has a message of its own, and only a crash counts as one.
+- Fixed: a corrected module for the same kernel stayed off after two crashes of the old one.
+- Action also looks inside every running app for root mounts it can read.
+- Action and the service no longer write the module's description over each other.
+
 ## [v0.3.5] - 2026-12-30
 
 - Action warns when an update is waiting for the reboot and KernelSU is not patched into it

@@ -15,12 +15,18 @@ if file_for "$krel" > /dev/null; then
   fetch "$krel"
   case $? in
     0)
-      if load "$krel" && hide; then
-        echo "  [OK]   SUSFS module for this kernel is active"
-        describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
-        (sleep "$SETTLE"; rm -f "$STATE/tries") > /dev/null 2>&1 &
-      else
+      if ! load "$krel"; then
         echo "  [--]   the kernel refused the SUSFS module (see $STATE/log)"
+      else
+        hide
+        code=$?
+        if [ $code = 0 ]; then
+          echo "  [OK]   SUSFS module for this kernel is active"
+          describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
+        else
+          echo "  [--]   the SUSFS module is loaded, but it did not hide the mounts (code $code)"
+          log "the module is loaded, but it did not hide the mounts (code $code)"
+        fi
       fi ;;
     2) echo "  [--]   the SUSFS module for this kernel is not published yet" ;;
     *) echo "  [--]   could not download the SUSFS module" ;;
@@ -30,7 +36,7 @@ else
 fi
 
 # What a process without root reads right now.
-seen=$(runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null)
+seen=$(seen_here)
 if [ -n "$seen" ]; then
   n=$(echo "$seen" | grep -cE "$ROOT_MOUNT")
   if [ "$n" = 0 ]; then
@@ -39,7 +45,16 @@ if [ -n "$seen" ]; then
     echo "  [--]   without root: $n root mounts visible"
   fi
 else
-  echo "  [??]   could not check what apps see"
+  echo "  [??]   could not check what a process without root sees"
+fi
+# And inside the running apps: each has a mount list of its own.
+check_apps
+if [ -n "$leaks" ]; then
+  echo "  [--]   root mounts visible inside:$leaks"
+elif [ $apps -gt 0 ]; then
+  echo "  [OK]   inside apps: none of the $apps running app processes can read one"
+else
+  echo "  [??]   could not check inside the apps"
 fi
 
 echo

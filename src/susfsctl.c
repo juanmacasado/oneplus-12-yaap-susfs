@@ -26,6 +26,7 @@ static int eq(const char *a, const char *b) {
 }
 
 static struct { _Bool enabled; int err; } hide;
+_Static_assert(sizeof hide == 8 && __builtin_offsetof(__typeof__(hide), err) == 4, "not the layout SUSFS reads");
 
 __attribute__((used)) int run(ul *sp) {
     long argc = (long)sp[0];

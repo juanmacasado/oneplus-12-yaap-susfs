@@ -4,6 +4,13 @@
 name: Kernel modules
 
 on:
+  # A change in the build itself is tried on real kernels before one is needed. Nothing is
+  # published from here.
+  push:
+    branches: [main]
+    paths: ["kernel/**", ".github/workflows/kernels.yml"]
+  pull_request:
+    paths: ["kernel/**", ".github/workflows/kernels.yml"]
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
@@ -36,9 +43,12 @@ jobs:
           if [ -n "$COMMIT" ]; then
             commits=$(python3 -c 'import json, re, sys; c = sys.argv[1]; assert re.fullmatch("[0-9a-f]{8,40}", c); print(json.dumps([c]))' "$COMMIT")
           else
-            HAVE=$(gh release view kernels -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true)
+            case $GITHUB_EVENT_NAME in
+              push | pull_request) max=1 HAVE= ;; # the newest kernel and those in waffle.shipped
+              *) max=4 HAVE=$(gh release view kernels -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' || true) ;;
+            esac
             export HAVE
-            commits=$(sh kernel/pending.sh waffle)
+            commits=$(sh kernel/pending.sh waffle $max)
           fi
           echo "commits=$commits" | tee -a "$GITHUB_OUTPUT"
 
@@ -74,7 +84,7 @@ jobs:
 
   publish:
     needs: build
-    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && github.event_name != 'push' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -95,6 +105,7 @@ jobs:
           done
 
   keepalive:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     permissions:
       actions: write
