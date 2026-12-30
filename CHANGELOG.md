@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [v0.3.7] - 2026-12-30
+
+- Fixed: when the module loaded but did not hide the mounts, Action said so but left the
+  earlier "hidden" text in the module's description.
+- Action always names the app that can read a root mount, even if it closes meanwhile. It
+  looks at user apps, not at the few that run with a system user ID.
+- The check for a load without a crash only clears the count of its own module.
+
 ## [v0.3.6] - 2026-12-30
 
 - Fixed: when SUSFS loaded later than five minutes after the boot, it took 40 minutes

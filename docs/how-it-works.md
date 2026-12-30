@@ -26,6 +26,16 @@ Google's stock configuration there.
 - Turning hiding off and on again works. `unregister_kprobe()` leaves the probe
   flagged as disabled and upstream registers it again that way.
 
+## What Action checks
+
+Each app has a mount list of its own, so Action enters the one of every running process
+with a user ID from 10000 on (`nsenter`) and reads it there as `u:r:shell:s0`, a domain
+without root. Apps that share a system user ID, such as Settings, are not included.
+
+This works because SUSFS decides who has root by the SELinux domain. If a later version
+decided by user ID, the check would have to change too, as it runs as user 0. Look at this
+when changing `KSUN_COMMIT`.
+
 ## Why KernelSU does not unmount anything here
 
 KernelSU can detach mounts in the apps that have "Umount modules" on. Up to v0.3.2 this
@@ -53,6 +63,10 @@ module is built from the closest public commit, `1b9cccc6`, and carries the ship
 It was compared with the kernel inside that build: same `module_layout` CRC, 348 identical
 structures and all imported and hooked functions present. `kernel/waffle.shipped` lists
 these cases.
+
+GitHub turns scheduled workflows off in public repositories after 60 days without activity.
+If Action says that a module is "not published yet" for long, look at the *Kernel modules*
+workflow: it can be turned on again and run by hand from the Actions tab.
 
 Published files are never replaced. When the module itself changes, `REVISION` goes up in
 `kernel/waffle.conf` and `module/lib.sh`, and every kernel gets a new file.

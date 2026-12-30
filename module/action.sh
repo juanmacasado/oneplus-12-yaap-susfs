@@ -25,7 +25,7 @@ if file_for "$krel" > /dev/null; then
           describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
         else
           echo "  [--]   the SUSFS module is loaded, but it did not hide the mounts (code $code)"
-          log "the module is loaded, but it did not hide the mounts (code $code)"
+          not_hiding $code
         fi
       fi ;;
     2) echo "  [--]   the SUSFS module for this kernel is not published yet" ;;

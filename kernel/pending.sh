@@ -4,6 +4,8 @@
 # to the branch that have no asset yet, and the ones listed in TARGET.shipped. Each item
 # is what build.sh takes after TARGET: "COMMIT" or "COMMIT SHIPPED".
 #   kernel/pending.sh TARGET [HOW_MANY]
+# Only the last HOW_MANY pushes (4, over a month) count, on purpose: older kernels are in
+# ROMs that nobody should still be on, and one that no longer builds would be tried forever.
 # HAVE: names of the assets already published, one per line.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)

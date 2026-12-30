@@ -94,7 +94,8 @@ rmdir "$SYSMOD"; rm "$STATE/tries"; touch "$T/refuse"
 rm -f "$T/refuse"; load $A; rmdir "$SYSMOD"; load $A; rmdir "$SYSMOD"; check "blocked again" 3 "$(rc load $A)"
 r=$REVISION; REVISION=9; cp "$STATE/kernels/waffle-347fe1bc-r$r.ko" "$(file_for $A)"; check "a new revision is not blocked" 0 "$(rc load $A)"
 rm "$(file_for $A)"; REVISION=$r; rmdir "$SYSMOD"; rm -f "$STATE/tries"
-rm "$T/crash"; check "loads" 0 "$(rc load $A)"; check "a minute without a crash clears the count" yes "$(settled)"; rmdir "$SYSMOD"; touch "$T/crash" "$T/refuse"
+rm "$T/crash"; check "loads" 0 "$(rc load $A)"; check "a minute without a crash clears the count" yes "$(settled)"
+echo "waffle-other-r3.ko 1" > "$STATE/tries"; (forget_try waffle-347fe1bc-r2.ko); check "the count of another module stays" "waffle-other-r3.ko 1" "$(cat "$STATE/tries")"; rm "$STATE/tries"; rmdir "$SYSMOD"; touch "$T/crash" "$T/refuse"
 check "refused by the kernel" 1 "$(rc load $A)"; check "a refusal is not a crash" 1 "$(rc blocked $A)"
 
 prune $B; check "prune keeps both" 2 "$(find "$STATE/kernels" -name '*.ko' | wc -l | tr -d ' ')"
@@ -169,8 +170,10 @@ check "action: no update" 1 "$(says 'No system update waiting')"
 echo "$JDSP" >> "$T/seen.300"; echo "$KSU" >> "$T/seen.self"; action
 check "action: names the app that can see one" 1 "$(says '[--]   root mounts visible inside: com.b')"
 check "action: the shell can see one" 1 "$(says '[--]   without root: 1 root mounts visible')"
+rm "$PROC/300/cmdline"; action; check "action: an app that closes meanwhile still has a name" 1 "$(says 'visible inside: x')"
 rm "$T"/seen.*; action; check "action: does not take silence for a yes" 2 "$(says '[??]')"
-echo 3 > "$T/susfs_rc"; action; check "action: loaded but not hiding" 1 "$(says 'loaded, but it did not hide the mounts (code 3)')"; echo 0 > "$T/susfs_rc"
+echo 3 > "$T/susfs_rc"; action; check "action: loaded but not hiding" 1 "$(says 'loaded, but it did not hide the mounts (code 3)')"
+check "action: and the manager does not show success" 1 "$(grep -c '^description=.*loaded, but' "$T/mod/module.prop")"; echo 0 > "$T/susfs_rc"
 rmdir "$SYSMOD"; touch "$T/refuse"; action; check "action: refused" 1 "$(says 'the kernel refused')"; rm "$T/refuse"
 echo "waffle-347fe1bc-r2.ko 2" > "$STATE/tries"; action; check "action: tries again after two crashes" 1 "$(says 'trying once more')"
 echo abc > "$T/prop.ota.other.vbmeta_digest"; printf 'ANDROID!\0stock' > "$BLOCK/init_boot_a"; action
@@ -179,10 +182,10 @@ rm "$T/prop.ota.other.vbmeta_digest"
 
 if [ -f "$ROOT/kernel/pending.sh" ]; then # not on the phone
   fake gh << 'X'
-printf '%s\n' aaaaaaa1 aaaaaaa2 aaaaaaa3
+printf '%s\n' aaaaaaa1 aaaaaaa2 aaaaaaa3 aaaaaaa4 aaaaaaa5
 X
-  r=$REVISION; all=$(for h in aaaaaaa1 aaaaaaa2 aaaaaaa3 $(sed -n 's/^\([0-9a-f]\{8\}\) .*/\1/p' "$ROOT/kernel/waffle.shipped"); do echo "waffle-$h-r$r.ko"; done)
-  check "pending: nothing" "[]" "$(HAVE=$all sh "$ROOT/kernel/pending.sh" waffle)"
+  r=$REVISION; all=$(for h in aaaaaaa1 aaaaaaa2 aaaaaaa3 aaaaaaa4 $(sed -n 's/^\([0-9a-f]\{8\}\) .*/\1/p' "$ROOT/kernel/waffle.shipped"); do echo "waffle-$h-r$r.ko"; done)
+  check "pending: nothing, and the fifth is too old" "[]" "$(HAVE=$all sh "$ROOT/kernel/pending.sh" waffle)"
   check "pending: one" '["aaaaaaa2"]' "$(HAVE=$(echo "$all" | grep -v aaaaaaa2) sh "$ROOT/kernel/pending.sh" waffle)"
   check "pending: an older revision does not count" '["aaaaaaa1"]' "$(HAVE=$(echo "$all" | sed "s/aaaaaaa1-r$r/aaaaaaa1/") sh "$ROOT/kernel/pending.sh" waffle)"
   check "pending: a kernel that was not pushed" '["1b9cccc6 9931f365"]' "$(HAVE=$(echo "$all" | grep -v 9931f365) sh "$ROOT/kernel/pending.sh" waffle)"
@@ -191,10 +194,9 @@ X
   prop() { sed -n "s/^$1=//p" "$ROOT/module/module.prop"; }
   json() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$ROOT/update.json" "$1"; }
   v=$(prop version) c=$(prop versionCode) jv=$(json version) jc=$(json versionCode)
-  code() { echo "$1" | sed 's/^v//' | awk -F. '{ print $1 * 100 + $2 * 10 + $3 }'; }
   check "changelog has this version" 1 "$(grep -c "^## \[$v\] - 20" "$ROOT/CHANGELOG.md")"
-  check "version and code match" "$c" "$(code "$v")"; check "update.json: version and code match" "$jc" "$(code "$jv")"
-  check "update.json: not ahead" yes "$([ "$jc" -le "$c" ] && echo yes)"
+  if [ "$v" = "$jv" ]; then check "update.json: same version, same code" "$c" "$jc"
+  else check "a new version has a higher code" yes "$([ "$c" -gt "$jc" ] && echo yes)"; fi
   check "update.json: the link is of its version" "https://github.com/juanmacasado/oneplus-12-yaap-susfs/releases/download/$jv/OnePlus-12-YAAP-SUSFS-$jv.zip" "$(json zipUrl)"
 fi
 

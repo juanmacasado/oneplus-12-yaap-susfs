@@ -103,14 +103,3 @@ jobs:
           for f in out/*/*.ko; do
             gh release view kernels --json assets --jq '.assets[].name' | grep -qx "${f##*/}" || gh release upload kernels "$f" "$f.sha256"
           done
-
-  keepalive:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-    steps:
-      # GitHub turns scheduled workflows off after 60 days without commits.
-      - run: gh workflow enable kernels.yml -R "$GITHUB_REPOSITORY"
-        env:
-          GH_TOKEN: ${{ github.token }}

@@ -39,8 +39,7 @@ while :; do
               describe "✅ Root mounts hidden from apps (SUSFS module for $krel)"
             elif [ "$refused" != $code ]; then # it is tried again at every turn: say it once
               refused=$code
-              log "the module is loaded, but it did not hide the mounts (code $code)"
-              describe "⚠️ Not hidden: the SUSFS module is loaded, but it did not hide the mounts. Tap Action for details"
+              not_hiding $code
             fi ;;
           3) later; describe "⛔ SUSFS off: the phone went down twice after loading it. Tap Action to try again" ;;
           *) later; describe "⚠️ Not hidden: the kernel refused the SUSFS module. Tap Action for details" ;;

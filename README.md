@@ -27,7 +27,11 @@ Root still sees everything, and patched apps stay patched.
 ## Install
 
 1. Install the ZIP and reboot.
-2. Tap **Action** to see the status, including what a process without root can read.
+2. Tap **Action** to see the status. It also checks what a process without root can read,
+   on its own and inside each running user app. This takes a few seconds.
+
+If the module's description says "Not hidden", SUSFS is loaded but could not hide the
+mounts, so apps can see them. Action shows the error code.
 
 ## System updates
 

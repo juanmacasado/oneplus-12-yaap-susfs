@@ -79,6 +79,9 @@ count_try() { # count_try FILE_NAME
   echo "$1 $n" > "$STATE/tries"
   sync
 }
+forget_try() { # forget_try FILE_NAME: only its own count
+  case $(cat "$STATE/tries" 2> /dev/null) in "$1 "*) rm -f "$STATE/tries" ;; esac
+}
 load() { # load RELEASE
   [ -d "$SYSMOD" ] && return 0
   ko=$(file_for "$1") && [ -f "$ko" ] && [ "$1" = "$(uname -r)" ] && fits "$ko" "$1" || return 1
@@ -87,7 +90,7 @@ load() { # load RELEASE
   if ksud insmod "$ko" "hide_mounts=$PREFIXES" > /dev/null 2>&1 && [ -d "$SYSMOD" ]; then
     log "loaded ${ko##*/}"
     # Still alive a minute later: it was not a crash, whatever else goes wrong.
-    (sleep "$SETTLE" && rm -f "$STATE/tries") > /dev/null 2>&1 &
+    (sleep "$SETTLE" && forget_try "${ko##*/}") > /dev/null 2>&1 &
     return 0
   fi
   [ -d "$SYSMOD" ] && return 0 # Action and the service at the same time: the other one did it
@@ -96,10 +99,15 @@ load() { # load RELEASE
   return 1
 }
 hide() { "$SUSFSCTL" hide 1; }
+not_hiding() { # not_hiding CODE: the module is there, but hide failed
+  log "the module is loaded, but it did not hide the mounts (code $1)"
+  describe "⚠️ Not hidden: the SUSFS module is loaded, but it did not hide the mounts. Tap Action for details"
+}
 # What a process without root reads from /proc/self/mountinfo, here or inside an app.
+# SUSFS tells who has root by the SELinux domain, so "shell" stands for any app.
 seen_here() { runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null; }
 seen_in() { nsenter -t "$1" -m -- runcon u:r:shell:s0 /system/bin/sh -c 'cat /proc/self/mountinfo' 2> /dev/null; }
-app_pids() { # every app has a user ID from 10000 on
+app_pids() { # apps have a user ID from 10000 on; the few that share one with the system do not
   for d in "$PROC"/[0-9]*; do
     while read -r k uid _; do
       [ "$k" != Uid: ] || { [ "$uid" -lt 10000 ] || echo "${d##*/}"; break; }
@@ -113,7 +121,9 @@ check_apps() { # sets apps (looked at) and leaks (names of those that can read a
     [ -n "$list" ] || continue # it closed meanwhile
     apps=$((apps + 1))
     echo "$list" | grep -qE "$ROOT_MOUNT" || continue
-    leaks="$leaks $(tr '\0' '\n' 2> /dev/null < "$PROC/$pid/cmdline" | head -n 1)"
+    name=$({ tr '\0' '\n' < "$PROC/$pid/cmdline"; } 2> /dev/null | head -n 1)
+    [ -n "$name" ] || name=$(sed -n 's/^Name:[[:space:]]*//p' "$PROC/$pid/status" 2> /dev/null)
+    leaks="$leaks ${name:-$pid}"
   done
 }
 prune() { # keep only this revision's modules for the running and the waiting kernel
