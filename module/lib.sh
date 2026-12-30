@@ -25,8 +25,10 @@ log() {
 describe() { # shown in the root manager's list
   # Action and the service can get here at the same time: a file each, and one move.
   prop=$MODDIR/module.prop.$$
-  sed "s|^description=.*|description=$1|" "$MODDIR/module.prop" > "$prop" && chmod 644 "$prop" &&
-    mv -f "$prop" "$MODDIR/module.prop" || rm -f "$prop"
+  if sed "s|^description=.*|description=$1|" "$MODDIR/module.prop" > "$prop" && chmod 644 "$prop"; then
+    mv -f "$prop" "$MODDIR/module.prop"
+  fi
+  rm -f "$prop"
 }
 
 # A kernel module only fits the kernel it was built for, and

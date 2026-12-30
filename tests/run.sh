@@ -199,7 +199,7 @@ X
 fi
 
 printf 'id=x\ndescription=old\nversion=1\n' > "$MODDIR/module.prop"; describe "✅ new (a/b)"
-check "no temporary files left" "" "$(ls "$MODDIR" | grep "prop\.")"
+check "no temporary files left" "" "$(find "$MODDIR" -name "module.prop.*")"
 check "description" "id=x description=✅ new (a/b) version=1" "$(tr '\n' ' ' < "$MODDIR/module.prop" | sed 's/ $//')"
 
 echo "$((count - fails))/$count passed"
